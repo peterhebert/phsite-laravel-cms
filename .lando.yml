@@ -6,6 +6,9 @@ config:
   xdebug: true
 
 services:
+  appserver:
+    config:
+      php: .lando/php.ini
   node:
     type: node:26
     ports:
