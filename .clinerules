@@ -1,0 +1,50 @@
+# Project Rules: Legacy CodeIgniter -> Laravel 13 Open-Source CMS
+
+## 0. Local Development Environment (Lando)
+- This project runs inside **Lando**. Before running any PHP, Composer, or Artisan command in a new session, verify that the Lando containers are running (e.g., `lando info` or checking if a `lando php -v` command succeeds); if Lando is stopped, run `lando start` first.
+- Always execute PHP, Composer, Artisan, and Pest commands through Lando:
+  - `lando composer ...`
+  - `lando php artisan ...`
+  - `lando php artisan test` (or `lando pest`)
+- Never run bare `php` or `composer` commands directly on the host machine.
+
+## 1. Source of Truth & Precedence
+- Treat `docs/investigation/` (including `00-MASTER-PLAN.md`) as **read-only reference material**. Never modify files inside `docs/investigation/`.
+- **`docs/investigation/07-stack-and-decisions.md` wins on any conflict** with older investigation files (`01`–`06g`).
+- **No Legacy Data Migration:** Legacy data is discarded. Do not write ETL/import scripts or legacy-to-new column mapping tables; all starter structure is created via idempotent Laravel seeders (`07` §9).
+
+## 2. Settled Stack & Architecture
+- **Framework:** Laravel 13 (PHP 8.3+/8.4+), Pest for tests, Pint + Larastan for quality.
+- **Admin UI:** **Filament** (`app/Filament/Resources`) for all back-office management.
+- **Public Frontend:** **Blade templates** (`resources/views/themes/{name}`) with **Tailwind CSS** and **Alpine.js**.
+- **Localization:** `spatie/laravel-translatable` for UI/schema labels; 2-letter ISO 639-1 locales (`/fr/...`, unprefixed default locale); `symfony/intl` for language names.
+- **Authorization:** Two roles only via `users.role` backed enum (`Admin`, `Editor`) + Laravel Gates/Policies (`manage-users`, `manage-settings`, `manage-structure`). No permissions package.
+- **Sanitization & Media:** `stevebauman/purify` on richtext save; custom `media` table + `intervention/image-laravel` (not `spatie/laravel-medialibrary`).
+
+## 3. Custom Fields & Component Blocks Model
+- **Field Definitions & Assignments:** Relational tables (`fields`, `field_assignments`, `option_lists`, `option_list_items`) using `Relation::enforceMorphMap`.
+- **Field Values:** Stored as **JSON columns on owning records**—never an EAV `field_values` table (`contents.fields` for language-neutral, `content_translations.fields` for translatable; same pattern on `media`, `users`, `site_settings`).
+- **Lean Component Pages:** Support a `content_blocks` JSON column on translatable content records managed via Filament's `Forms\Components\Builder` and rendered via Blade components (`resources/views/components/blocks/<type>.blade.php`) alongside structured fields.
+
+## 4. Specification Format (`specs/XX-<phase>.md`)
+Every generated spec must contain:
+1. **Scope & Resolved Decisions** (citing `07-stack-and-decisions.md` overrides)
+2. **Database Schema & Eloquent Models** (migrations, indexes, casts, relationships, morph maps)
+3. **Admin (Filament) & Public (Blade) Flows** (Filament Resources/Forms/Tables, public routes, controllers, Form Requests, Policies)
+4. **Business Rules, Actions & Seeders** (Action classes, validation rule mapping, edge cases, seeder definitions)
+5. **Acceptance Criteria** (`Given / When / Then` scenarios for Pest feature tests)
+
+## 5. Engineering Workflow: Strict TDD, Standards & Learning Explanations
+- **Test-Driven Development (Red -> Green -> Refactor):**
+  - Never write application code (migrations, models, actions, controllers, components, views) before writing the failing Pest test(s) for that specific unit of work first.
+  - Work in small, incremental vertical slices: write 1–3 focused Pest tests -> run `lando php artisan test` to confirm they fail for the right reason (Red) -> write the minimal clean code to make them pass -> run `lando php artisan test` to confirm they pass (Green) -> refactor if needed.
+- **Coding Standards & Static Analysis:**
+  - Follow Laravel 13, PSR-12, and PHP 8.3+/8.4+ strict typing (`declare(strict_types=1);`) conventions.
+  - After every completed slice, run `lando ./vendor/bin/pint --test` (or `lando ./vendor/bin/pint`) and `lando ./vendor/bin/phpstan analyse` (Larastan, if installed) to guarantee zero formatting or static-analysis issues.
+  - Keep Blade templates clean (semantic HTML5, Tailwind utility classes, `{{ }}` escaping by default) and Alpine.js expressions minimal and readable.
+- **Explain & Document As You Go (`docs/implementation/`):**
+  - Maintain a living developer guide inside `docs/implementation/` (`00-overview.md`, `01-database-and-models.md`, `02-auth-users-settings.md`, `03-custom-fields-and-blocks.md`, `04-content-and-routing.md`, `05-media-engine.md`, `06-feeds-search-and-hardening.md`).
+  - After completing each TDD slice, update the corresponding `docs/implementation/XX-<phase>.md` file **and** give a brief plain-English walkthrough in chat covering:
+    1. **What was built & why** (how it fits into Laravel 13's architecture).
+    2. **Key files & extension points** (exact file paths, methods, and config keys so you know where to tweak or customize behavior later).
+    3. **Verification status** (confirming Pest tests, Pint, and Larastan are green).

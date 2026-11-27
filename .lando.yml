@@ -1,0 +1,22 @@
+name: phsite-laravel-cms
+recipe: laravel
+config:
+  php: '8.5'
+  webroot: public
+  xdebug: true
+
+services:
+  node:
+    type: node:26
+    ports:
+    - "5173:5173"
+
+proxy:
+  node:
+  - vite.phsite-laravel-cms.lndo.site:5173
+
+tooling:
+  npm:
+    service: node
+  npx:
+    service: node
