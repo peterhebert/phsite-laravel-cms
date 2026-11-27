@@ -18,4 +18,13 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Reserved first URL segments
+    |--------------------------------------------------------------------------
+    |
+    | Language codes may not collide with these (spec 00 section 3.3).
+    */
+    'reserved_slugs' => ['admin', 'search', 'feed', 'media', 'tag', 'storage', 'build', 'up'],
+
 ];

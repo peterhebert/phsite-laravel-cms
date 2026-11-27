@@ -15,6 +15,7 @@ return new class extends Migration
             $table->char('locale', 2)->nullable()->after('role');
             $table->string('timezone', 100)->default('UTC')->after('locale');
             $table->json('fields')->nullable()->after('timezone');
+            $table->timestamp('invited_at')->nullable()->after('fields');
             $table->foreign('locale')->references('code')->on('languages')->nullOnDelete()->cascadeOnUpdate();
         });
     }
@@ -24,7 +25,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table): void {
             $table->dropForeign(['locale']);
             $table->dropIndex(['role']);
-            $table->dropColumn(['role', 'locale', 'timezone', 'fields']);
+            $table->dropColumn(['role', 'locale', 'timezone', 'fields', 'invited_at']);
         });
     }
 };

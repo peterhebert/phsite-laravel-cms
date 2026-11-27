@@ -48,10 +48,51 @@ class SiteSettings extends Model
      */
     public static function get(): self
     {
-        return Cache::rememberForever(self::CACHE_KEY, fn (): self => self::query()->firstOrCreate(['id' => 1], [
+        return Cache::rememberForever(self::CACHE_KEY, function (): self {
+            $settings = self::query()->firstOrCreate(['id' => 1], self::defaults());
+
+            return $settings->wasRecentlyCreated ? $settings->refresh() : $settings;
+        });
+    }
+
+    /**
+     * Values for a freshly created row (NOT NULL columns without a safe DB default).
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaults(): array
+    {
+        return [
             'default_locale' => Language::query()->default()->value('code') ?? config('app.locale'),
             'image_sizes' => self::defaultImageSizes(),
-        ]));
+        ];
+    }
+
+    /**
+     * @return array<string, array{mode: string, width: int, height: int|null}>
+     */
+    public function imagePresets(): array
+    {
+        return array_filter(
+            (array) $this->image_sizes,
+            fn (mixed $preset): bool => is_array($preset)
+                && in_array($preset['mode'] ?? null, ['scale', 'crop'], true)
+                && is_int($preset['width'] ?? null),
+        );
+    }
+
+    /**
+     * A custom field value; translatable values are stored as {locale: value}.
+     */
+    public function field(string $handle, ?string $locale = null): mixed
+    {
+        $value = ($this->fields ?? [])[$handle] ?? null;
+
+        if (! is_array($value) || array_is_list($value)) {
+            return $value;
+        }
+
+        return $value[$locale ?? app()->getLocale()] ?? $value[Language::defaultCode()] ?? null;
     }
 
     /**

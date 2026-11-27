@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Enums\Role;
 use App\Models\Content;
 use App\Models\ContentTranslation;
 use App\Models\ContentType;
@@ -12,6 +13,7 @@ use App\Models\MediaType;
 use App\Models\SiteSettings;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,5 +40,9 @@ class AppServiceProvider extends ServiceProvider
             'user' => User::class,
             'site' => SiteSettings::class,
         ]);
+
+        foreach (['manage-users', 'manage-settings', 'manage-structure'] as $ability) {
+            Gate::define($ability, fn (User $user): bool => $user->role === Role::Admin);
+        }
     }
 }

@@ -24,4 +24,14 @@ class LanguageFactory extends Factory
             'position' => 0,
         ];
     }
+
+    public function default(): static
+    {
+        return $this->state(fn (): array => ['is_default' => true, 'is_active' => true]);
+    }
+
+    public function inactive(): static
+    {
+        return $this->state(fn (): array => ['is_active' => false]);
+    }
 }
