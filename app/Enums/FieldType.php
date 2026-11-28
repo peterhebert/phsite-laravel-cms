@@ -12,4 +12,19 @@ enum FieldType: string
     case List = 'list';
     case Media = 'media';
     case Directory = 'directory';
+
+    public function supportsDataType(): bool
+    {
+        return $this === self::Text;
+    }
+
+    public function supportsLength(): bool
+    {
+        return in_array($this, [self::Text, self::Textarea, self::Richtext], true);
+    }
+
+    public function usesOptionList(): bool
+    {
+        return $this === self::List;
+    }
 }

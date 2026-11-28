@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Users;
 
+use App\Actions\Fields\SaveCustomFieldValues;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Gate;
 
 class SaveUser
 {
+    public function __construct(private readonly SaveCustomFieldValues $customFields) {}
+
     /**
      * Create or update a user. `role` is only ever written here, via forceFill, after policy checks.
      *
@@ -43,7 +46,7 @@ class SaveUser
             }
 
             $attributes = collect($data)
-                ->only(['name', 'email', 'locale', 'timezone', 'fields'])
+                ->only(['name', 'email', 'locale', 'timezone'])
                 ->all();
 
             if (isset($attributes['email'])) {
@@ -65,6 +68,10 @@ class SaveUser
             }
 
             $user->save();
+
+            if (array_key_exists('fields', $data)) {
+                $this->customFields->handle($user, (array) $data['fields']);
+            }
 
             return $user;
         });

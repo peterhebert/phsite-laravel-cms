@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasCustomFields;
+use App\Models\Contracts\CustomFieldOwner;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -21,10 +24,10 @@ use Illuminate\Notifications\Notifiable;
  */
 #[Fillable(['name', 'email', 'password', 'locale', 'timezone', 'fields'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements CustomFieldOwner, FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasCustomFields, HasFactory, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -72,5 +75,23 @@ class User extends Authenticatable implements FilamentUser
     public function language(): BelongsTo
     {
         return $this->belongsTo(Language::class, 'locale', 'code');
+    }
+
+    public function customFieldOwnerType(): string
+    {
+        return 'user';
+    }
+
+    public function customFieldOwnerId(): ?int
+    {
+        return null;
+    }
+
+    /**
+     * @return HasMany<Model, $this>|null
+     */
+    public function customFieldTranslations(): ?HasMany
+    {
+        return null;
     }
 }

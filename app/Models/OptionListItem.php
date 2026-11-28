@@ -27,4 +27,20 @@ class OptionListItem extends Model
     {
         return $this->belongsTo(OptionList::class, 'option_list_id');
     }
+
+    /**
+     * Label in the requested locale, then the default locale, then any label, then the value.
+     */
+    public function localizedLabel(?string $locale = null): string
+    {
+        $labels = array_filter($this->getTranslations('label'), fn (mixed $label): bool => filled($label));
+
+        foreach ([$locale ?? app()->getLocale(), Language::defaultCode()] as $code) {
+            if (isset($labels[$code])) {
+                return (string) $labels[$code];
+            }
+        }
+
+        return (string) (reset($labels) ?: $this->value);
+    }
 }

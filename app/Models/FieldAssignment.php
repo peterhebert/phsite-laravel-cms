@@ -51,6 +51,6 @@ class FieldAssignment extends Model
      */
     public function scopeForOwner(Builder $query, string $ownerType, ?int $ownerId): Builder
     {
-        return $query->where('owner_type', $ownerType)->where('owner_id', $ownerId)->orderBy('position');
+        return $query->where('owner_type', $ownerType)->where('owner_id', $ownerId)->orderBy('position')->orderBy('id');
     }
 }

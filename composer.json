@@ -11,6 +11,7 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "spatie/laravel-translatable": "^6.15",
+        "stevebauman/purify": "^6.3",
         "symfony/intl": "^8.1"
     },
     "require-dev": {

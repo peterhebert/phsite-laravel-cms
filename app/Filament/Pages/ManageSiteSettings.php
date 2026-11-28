@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Actions\Settings\UpdateSiteSettings;
+use App\Filament\Support\CustomFieldSchemaBuilder;
 use App\Models\Content;
 use App\Models\ContentType;
 use App\Models\Language;
@@ -116,6 +117,7 @@ class ManageSiteSettings extends Page implements HasForms
                         Select::make('webmaster_id')->options(fn (): array => User::query()->orderBy('name')->pluck('name', 'id')->all()),
                         Select::make('editor_id')->options(fn (): array => User::query()->orderBy('name')->pluck('name', 'id')->all()),
                     ]),
+                    ...$this->customFieldsTab(),
                 ])->columnSpanFull(),
             ])
             ->statePath('data');
@@ -162,7 +164,48 @@ class ManageSiteSettings extends Page implements HasForms
             'image_sizes' => $presets,
             'webmaster_id' => $settings->webmaster_id,
             'editor_id' => $settings->editor_id,
+            ...$this->customFieldState($settings),
         ]);
+    }
+
+    /**
+     * The "Custom fields" tab, present only when site fields are assigned (spec 03 section 3.5).
+     *
+     * @return list<Tab>
+     */
+    private function customFieldsTab(): array
+    {
+        $inputs = CustomFieldSchemaBuilder::for('site', 1);
+
+        return $inputs === [] ? [] : [Tab::make(__('cms.fields.custom_fields'))->schema($inputs)];
+    }
+
+    /**
+     * Stored values for the assigned site fields: neutral ones flat, translatable ones per locale
+     * exactly as stored (no fallback in the form, so a blank stays blank).
+     *
+     * @return array{fields: array<string, mixed>, translatable_fields: array<string, array<string, mixed>>}
+     */
+    private function customFieldState(SiteSettings $settings): array
+    {
+        $stored = (array) ($settings->fields ?? []);
+        $state = ['fields' => [], 'translatable_fields' => []];
+
+        foreach ($settings->assignedFields() as $handle => $assignment) {
+            $value = $stored[$handle] ?? null;
+
+            if (! $assignment->field->translatable) {
+                $state['fields'][$handle] = $value;
+
+                continue;
+            }
+
+            foreach (is_array($value) && ! array_is_list($value) ? $value : [] as $locale => $localeValue) {
+                $state['translatable_fields'][$locale][$handle] = $localeValue;
+            }
+        }
+
+        return $state;
     }
 
     /**

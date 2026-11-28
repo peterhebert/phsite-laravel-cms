@@ -20,11 +20,32 @@ class OptionList extends Model
     /** @var list<string> */
     public array $translatable = ['label'];
 
+    /** @var array<int, string>|null */
+    private ?array $memoisedValues = null;
+
     /**
      * @return HasMany<OptionListItem, $this>
      */
     public function items(): HasMany
     {
-        return $this->hasMany(OptionListItem::class)->orderBy('position');
+        return $this->hasMany(OptionListItem::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<Field, $this>
+     */
+    public function fields(): HasMany
+    {
+        return $this->hasMany(Field::class);
+    }
+
+    /**
+     * Allowed item values, memoised per request.
+     *
+     * @return array<int, string>
+     */
+    public function values(): array
+    {
+        return $this->memoisedValues ??= $this->items()->pluck('value')->all();
     }
 }

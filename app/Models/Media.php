@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCustomFields;
+use App\Models\Contracts\CustomFieldOwner;
 use Database\Factories\MediaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -13,12 +15,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['media_type_id', 'disk', 'path', 'directory', 'is_external', 'external_url', 'mime_type', 'size_bytes', 'width', 'height', 'focal_x', 'focal_y', 'metadata', 'fields', 'is_published', 'uploaded_by'])]
-class Media extends Model
+class Media extends Model implements CustomFieldOwner
 {
     /** @use HasFactory<MediaFactory> */
-    use HasFactory, SoftDeletes;
+    use HasCustomFields, HasFactory, SoftDeletes;
 
     protected $table = 'media';
 
@@ -94,5 +97,60 @@ class Media extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function customFieldOwnerType(): string
+    {
+        return 'media_type';
+    }
+
+    public function customFieldOwnerId(): ?int
+    {
+        return $this->media_type_id;
+    }
+
+    /**
+     * @return HasMany<MediaTranslation, $this>
+     */
+    public function customFieldTranslations(): HasMany
+    {
+        return $this->translations();
+    }
+
+    /**
+     * URL of the original file: the external URL, or the media disk URL.
+     */
+    public function originalUrl(): ?string
+    {
+        if ($this->is_external) {
+            return $this->external_url;
+        }
+
+        return $this->path === null ? null : Storage::disk($this->disk)->url($this->path);
+    }
+
+    /**
+     * The only media accessor content uses (spec 03 section 4.5). Phase 3 ships the minimal version:
+     * every size resolves to the original URL until the media engine (Phase 5) adds derivatives.
+     */
+    public function publicUrl(?string $size = null): ?string
+    {
+        return $this->originalUrl();
+    }
+
+    /**
+     * Alt text in the requested locale, then the default locale; empty when none.
+     */
+    public function altText(?string $locale = null): string
+    {
+        $rows = $this->translations->keyBy('locale');
+
+        foreach ([$locale ?? app()->getLocale(), Language::defaultCode()] as $code) {
+            if (filled($rows->get($code)?->alt_text)) {
+                return (string) $rows->get($code)->alt_text;
+            }
+        }
+
+        return '';
     }
 }

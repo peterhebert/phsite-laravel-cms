@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\FieldType;
+use App\Rules\CharacterLength;
+use App\Rules\EmailList;
+use App\Rules\MediaDirectory;
+use App\Rules\MediaPath;
 use Database\Factories\FieldFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -56,7 +60,36 @@ class Field extends Model
     }
 
     /**
-     * Map the JSON rule definition to Laravel validation rules (spec 03 §3.8).
+     * Label in the requested locale, then the default locale, then any label, then the handle.
+     */
+    public function localizedLabel(?string $locale = null): string
+    {
+        $labels = array_filter($this->getTranslations('label'), fn (mixed $label): bool => filled($label));
+
+        foreach ([$locale ?? app()->getLocale(), Language::defaultCode()] as $code) {
+            if (isset($labels[$code])) {
+                return (string) $labels[$code];
+            }
+        }
+
+        return (string) (reset($labels) ?: $this->handle);
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->assignments()->exists();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function reservedHandles(): array
+    {
+        return array_values((array) config('cms.reserved_field_handles', []));
+    }
+
+    /**
+     * Map the JSON rule definition to Laravel validation rules (spec 03 section 3.8).
      * Rules are always rebuilt from the definition, never from request input.
      *
      * @return array<string, array<int, mixed>>
@@ -68,6 +101,7 @@ class Field extends Model
         $max = isset($rules['max']) ? (int) $rules['max'] : null;
         $min = isset($rules['min']) ? (int) $rules['min'] : null;
         $exact = isset($rules['exact']) ? (int) $rules['exact'] : null;
+        $hasLength = $min !== null || $max !== null || $exact !== null;
 
         $own = [$required ? 'required' : 'nullable'];
         $items = [];
@@ -76,20 +110,27 @@ class Field extends Model
             case FieldType::Text:
                 $own[] = 'string';
                 $own[] = 'max:'.($max ?? 255);
-                array_push($own, ...$this->lengthRules($min, $exact));
+                if ($hasLength) {
+                    $own[] = new CharacterLength($min, $max, $exact);
+                }
                 array_push($own, ...$this->dataTypeRules((string) ($rules['data_type'] ?? '')));
                 break;
             case FieldType::Textarea:
                 $own[] = 'string';
                 $own[] = 'max:'.($max ?? 65535);
-                array_push($own, ...$this->lengthRules($min, $exact));
+                if ($hasLength) {
+                    $own[] = new CharacterLength($min, $max, $exact);
+                }
                 break;
             case FieldType::Richtext:
                 $own[] = 'string';
-                $own[] = 'max:'.($max ?? 200000);
+                $own[] = 'max:200000';
+                if ($hasLength) {
+                    $own[] = new CharacterLength($min, $max, $exact, stripTags: true);
+                }
                 break;
             case FieldType::List:
-                $values = $this->optionList?->items()->pluck('value')->all() ?? [];
+                $values = $this->optionList?->values() ?? [];
                 if ($this->multiple) {
                     $own[] = 'array';
                     if ($required) {
@@ -108,6 +149,7 @@ class Field extends Model
             case FieldType::Directory:
                 $own[] = 'string';
                 $own[] = 'max:700';
+                $own[] = new MediaDirectory;
                 break;
         }
 
@@ -118,22 +160,6 @@ class Field extends Model
         }
 
         return $result;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function lengthRules(?int $min, ?int $exact): array
-    {
-        $out = [];
-        if ($min !== null) {
-            $out[] = "min:{$min}";
-        }
-        if ($exact !== null) {
-            $out[] = "size:{$exact}";
-        }
-
-        return $out;
     }
 
     /**
@@ -151,10 +177,14 @@ class Field extends Model
             'natural' => ['integer', 'min:0'],
             'natural_no_zero' => ['integer', 'min:1'],
             'email' => ['email:rfc'],
+            'emails' => [new EmailList],
             'ip' => ['ip'],
             'date' => ['date'],
             'timezone' => ['timezone'],
             'language' => [Rule::exists('languages', 'code')->where('is_active', true)],
+            'url' => ['url:http,https'],
+            'path_dir' => [new MediaPath(true)],
+            'path_file' => [new MediaPath(false)],
             default => [],
         };
     }

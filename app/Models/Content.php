@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCustomFields;
+use App\Models\Contracts\CustomFieldOwner;
 use Database\Factories\ContentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,10 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['content_type_id', 'parent_id', 'user_id', 'position', 'show_in_nav', 'fields'])]
-class Content extends Model
+class Content extends Model implements CustomFieldOwner
 {
     /** @use HasFactory<ContentFactory> */
-    use HasFactory, SoftDeletes;
+    use HasCustomFields, HasFactory, SoftDeletes;
 
     /**
      * @return array<string, string>
@@ -116,5 +118,23 @@ class Content extends Model
         return $query->whereHas('translations', function (Builder $q) use ($locale): void {
             $q->where('locale', $locale)->published();
         });
+    }
+
+    public function customFieldOwnerType(): string
+    {
+        return 'content_type';
+    }
+
+    public function customFieldOwnerId(): ?int
+    {
+        return $this->content_type_id;
+    }
+
+    /**
+     * @return HasMany<ContentTranslation, $this>
+     */
+    public function customFieldTranslations(): HasMany
+    {
+        return $this->translations();
     }
 }

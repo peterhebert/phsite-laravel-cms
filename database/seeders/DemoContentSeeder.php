@@ -50,9 +50,7 @@ class DemoContentSeeder extends Seeder
 
             $blocks = $this->page($page, null, 'blocks-demo', 'Blocks demo');
             ContentTranslation::query()->where('content_id', $blocks->id)->where('locale', 'en')->whereNull('content_blocks')->get()
-                ->each(fn (ContentTranslation $t) => $t->update([
-                    'content_blocks' => [['type' => 'hero', 'data' => ['title' => 'Welcome', 'text' => 'Lorem demonstrationem ipsum dolor sit amet.']]],
-                ]));
+                ->each(fn (ContentTranslation $t) => $t->update(['content_blocks' => $this->demoBlocks()]));
 
             $tag = Tag::query()->firstOrCreate(['slug' => 'demo'], ['name' => ['en' => 'Demo', 'fr' => 'Démo']]);
             $tag->contents()->syncWithoutDetaching([$first->id, $bilingual->id]);
@@ -65,6 +63,20 @@ class DemoContentSeeder extends Seeder
                 'editor_id' => $this->author->id,
             ]);
         });
+    }
+
+    /**
+     * One hero, one rich text and one call-to-action block (spec 03 section 5.3).
+     *
+     * @return list<array{type: string, data: array<string, mixed>}>
+     */
+    private function demoBlocks(): array
+    {
+        return [
+            ['type' => 'hero', 'data' => ['heading' => 'Welcome', 'subheading' => 'Lorem demonstrationem ipsum dolor sit amet.', 'alignment' => 'center']],
+            ['type' => 'rich_text', 'data' => ['body' => '<p>Lorem demonstrationem ipsum dolor sit amet, consectetur adipiscing elit.</p>']],
+            ['type' => 'call_to_action', 'data' => ['heading' => 'Get in touch', 'button_label' => 'Contact', 'button_url' => '/about', 'style' => 'primary']],
+        ];
     }
 
     private function author(): User

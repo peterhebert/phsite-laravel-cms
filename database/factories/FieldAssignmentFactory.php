@@ -29,11 +29,15 @@ class FieldAssignmentFactory extends Factory
         ];
     }
 
-    public function forOwner(Model $owner): static
+    public function required(): static
     {
-        return $this->state(fn (array $attributes): array => [
-            'owner_type' => $owner->getMorphClass(),
-            'owner_id' => $owner->getKey(),
-        ]);
+        return $this->state(fn (): array => ['required' => true]);
+    }
+
+    public function forOwner(Model|string $owner, ?int $ownerId = null): static
+    {
+        return $this->state(fn (): array => $owner instanceof Model
+            ? ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey()]
+            : ['owner_type' => $owner, 'owner_id' => $ownerId]);
     }
 }

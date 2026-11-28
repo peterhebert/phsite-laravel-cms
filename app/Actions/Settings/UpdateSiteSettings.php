@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Settings;
 
 use App\Actions\Languages\SetDefaultLanguage;
+use App\Actions\Fields\SaveCustomFieldValues;
 use App\Events\ImagePresetsChanged;
 use App\Models\Language;
 use App\Models\SiteSettings;
@@ -18,7 +19,10 @@ class UpdateSiteSettings
 {
     public const REQUIRED_PRESETS = ['thumb', 'small', 'medium', 'large'];
 
-    public function __construct(private readonly SetDefaultLanguage $setDefaultLanguage) {}
+    public function __construct(
+        private readonly SetDefaultLanguage $setDefaultLanguage,
+        private readonly SaveCustomFieldValues $customFields,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -53,11 +57,15 @@ class UpdateSiteSettings
                 ));
             }
 
-            if (isset($data['fields']) && is_array($data['fields'])) {
-                $settings->fields = array_replace($settings->fields ?? [], $data['fields']);
-            }
-
             $settings->save();
+
+            if (isset($data['fields']) || isset($data['translatable_fields'])) {
+                $this->customFields->handle(
+                    $settings,
+                    (array) ($data['fields'] ?? []),
+                    (array) ($data['translatable_fields'] ?? []),
+                );
+            }
 
             if ($validated['default_locale'] !== Language::defaultCode()) {
                 $this->setDefaultLanguage->handle(Language::query()->where('code', $validated['default_locale'])->firstOrFail());

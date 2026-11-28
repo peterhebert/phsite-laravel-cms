@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Users\Schemas;
 
 use App\Enums\Role;
+use App\Filament\Support\CustomFieldSchemaBuilder;
 use App\Models\Language;
 use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rules\Password;
@@ -50,7 +52,20 @@ class UserForm
                     ->revealable()
                     ->dehydrated(false)
                     ->visibleOn('edit'),
+                ...self::customFieldsSection(),
             ]);
+    }
+
+    /**
+     * Assigned user fields, in their own section (spec 03 section 3.5); empty when none are assigned.
+     *
+     * @return list<Section>
+     */
+    private static function customFieldsSection(): array
+    {
+        $inputs = CustomFieldSchemaBuilder::for('user', null);
+
+        return $inputs === [] ? [] : [Section::make(__('cms.fields.custom_fields'))->schema($inputs)->columnSpanFull()];
     }
 
     /**

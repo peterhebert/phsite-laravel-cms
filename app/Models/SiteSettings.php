@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Concerns\HasCustomFields;
+use App\Models\Contracts\CustomFieldOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,9 +14,9 @@ use Illuminate\Support\Facades\Cache;
 use Spatie\Translatable\HasTranslations;
 
 #[Fillable(['theme', 'timezone', 'default_locale', 'home_content_id', 'default_content_type_id', 'posts_per_page', 'thumbs_per_page', 'image_sizes', 'webmaster_id', 'editor_id', 'title', 'subtitle', 'keywords', 'fields'])]
-class SiteSettings extends Model
+class SiteSettings extends Model implements CustomFieldOwner
 {
-    use HasTranslations;
+    use HasCustomFields, HasTranslations;
 
     public const CACHE_KEY = 'site_settings';
 
@@ -138,5 +141,28 @@ class SiteSettings extends Model
     public function editor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'editor_id');
+    }
+
+    public function customFieldOwnerType(): string
+    {
+        return 'site';
+    }
+
+    public function customFieldOwnerId(): ?int
+    {
+        return 1;
+    }
+
+    /**
+     * @return HasMany<Model, $this>|null
+     */
+    public function customFieldTranslations(): ?HasMany
+    {
+        return null;
+    }
+
+    public function customFieldLocalesInline(): bool
+    {
+        return true;
     }
 }

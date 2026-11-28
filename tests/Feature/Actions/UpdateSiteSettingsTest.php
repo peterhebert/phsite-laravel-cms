@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Settings\UpdateSiteSettings;
 use App\Events\ImagePresetsChanged;
+use App\Models\Field;
 use App\Models\Language;
 use App\Models\SiteSettings;
 use Illuminate\Support\Facades\Event;
@@ -136,14 +137,26 @@ it('changes the default locale through SetDefaultLanguage', function (): void {
         ->and(Language::query()->where('is_default', true)->count())->toBe(1);
 });
 
-it('merges custom fields and keeps orphans', function (): void {
+it('validates and merges custom fields and keeps orphans', function (): void {
+    assignCustomField(Field::factory()->create(['handle' => 'copyright', 'translatable' => false]), 'site', 1);
     $settings = SiteSettings::get();
     $settings->fields = ['orphan' => 'keep', 'copyright' => 'old'];
     $settings->save();
 
-    app(UpdateSiteSettings::class)->handle(validSettings(['fields' => ['copyright' => 'new']]));
+    app(UpdateSiteSettings::class)->handle(validSettings(['fields' => ['copyright' => 'new', 'unassigned' => 'dropped']]));
 
     expect(SiteSettings::get()->fields)->toBe(['orphan' => 'keep', 'copyright' => 'new']);
+});
+
+it('stores translatable custom fields per locale and rolls back on invalid values', function (): void {
+    assignCustomField(Field::factory()->create(['handle' => 'tagline', 'translatable' => true]), 'site', 1, required: true);
+
+    app(UpdateSiteSettings::class)->handle(validSettings(['translatable_fields' => ['en' => ['tagline' => 'Hi'], 'fr' => ['tagline' => 'Salut']]]));
+    expect(SiteSettings::get()->fields)->toBe(['tagline' => ['en' => 'Hi', 'fr' => 'Salut']]);
+
+    expect(fn () => app(UpdateSiteSettings::class)->handle(validSettings(['title' => ['en' => 'Changed'], 'translatable_fields' => ['en' => ['tagline' => '']]])))
+        ->toThrow(ValidationException::class);
+    expect(SiteSettings::get()->getTranslation('title', 'en'))->not->toBe('Changed');
 });
 
 it('reads imagePresets and fields with locale fallback', function (): void {

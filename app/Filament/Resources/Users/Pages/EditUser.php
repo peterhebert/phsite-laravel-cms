@@ -15,6 +15,21 @@ class EditUser extends EditRecord
     protected static string $resource = UserResource::class;
 
     /**
+     * Only assigned fields are shown; orphan values are never loaded into the form.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        /** @var User $user */
+        $user = $this->getRecord();
+        $data['fields'] = $user->customFields();
+
+        return $data;
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     protected function handleRecordUpdate(Model $record, array $data): Model
