@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Filament\Support\ContentBlockSchemas;
 use App\Models\ContentType;
 use App\Models\SiteSettings;
 use App\Rules\SafeLink;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 
 /**
  * Code-defined component block types (spec 03 section 4.2). Each type owns its
@@ -52,7 +54,7 @@ enum BlockType: string
         return Block::make($this->value)
             ->label($this->label())
             ->icon($this->icon())
-            ->schema(\App\Filament\Support\ContentBlockSchemas::for($this));
+            ->schema(ContentBlockSchemas::for($this));
     }
 
     /**
@@ -105,7 +107,7 @@ enum BlockType: string
     /**
      * The current preset handles plus `original` (spec 05 section 1.4); a stale handle fails validation.
      */
-    private static function imageSizeRule(): \Illuminate\Validation\Rules\In
+    private static function imageSizeRule(): In
     {
         return Rule::in([...array_keys(SiteSettings::get()->imagePresets()), 'original']);
     }

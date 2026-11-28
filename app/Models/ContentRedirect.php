@@ -18,4 +18,17 @@ class ContentRedirect extends Model
     {
         return $this->belongsTo(Content::class);
     }
+
+    /**
+     * The published translation this redirect points at, or null when the target is draft, expired or trashed.
+     */
+    public function target(): ?ContentTranslation
+    {
+        return ContentTranslation::query()
+            ->published()
+            ->withLiveContent()
+            ->where('content_id', $this->content_id)
+            ->where('locale', $this->locale)
+            ->first();
+    }
 }

@@ -89,7 +89,6 @@ class SaveCustomFieldValues
     }
 
     /**
-     * @param  Model&CustomFieldOwner  $owner
      * @param  Collection<string, FieldAssignment>  $assignments
      * @param  array<string, array<string, mixed>>  $translatable
      * @return array<string, array<string, mixed>>

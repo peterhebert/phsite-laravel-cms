@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Users\SaveUser;
 use App\Filament\Pages\ManageSiteSettings;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
@@ -76,7 +77,7 @@ it('renders and saves assigned user fields on create and edit', function (): voi
 it('drops values of unassigned user fields instead of storing them', function (): void {
     $user = User::factory()->editor()->create(['fields' => ['legacy' => 'kept']]);
 
-    app(App\Actions\Users\SaveUser::class)->handle(auth()->user(), $user, ['fields' => ['legacy' => 'changed', 'other' => 'x']]);
+    app(SaveUser::class)->handle(auth()->user(), $user, ['fields' => ['legacy' => 'changed', 'other' => 'x']]);
 
     expect($user->fresh()->fields)->toBe(['legacy' => 'kept']);
 });

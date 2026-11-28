@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Database\Factories\ContentTypeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,23 @@ class ContentType extends Model
     public function childTypes(): HasMany
     {
         return $this->hasMany(self::class, 'parent_type_id');
+    }
+
+    /**
+     * Contents that may be the parent of a content of this type (spec 04 section 4.2): the required parent type,
+     * or, for types without one, any content whose type is not an index type.
+     *
+     * @return Builder<Content>
+     */
+    public function allowedParentQuery(): Builder
+    {
+        $query = Content::query()->orderBy('id');
+
+        if ($this->parent_type_id !== null) {
+            return $query->where('content_type_id', $this->parent_type_id);
+        }
+
+        return $query->whereHas('type', fn (Builder $type) => $type->where('is_index', false));
     }
 
     /**

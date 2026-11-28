@@ -25,7 +25,18 @@ return [
     |
     | Language codes may not collide with these (spec 00 section 3.3).
     */
-    'reserved_slugs' => ['admin', 'search', 'feed', 'media', 'tag', 'storage', 'build', 'up'],
+    'reserved_slugs' => ['admin', 'search', 'feed', 'media', 'tag', 'storage', 'build', 'up', 'livewire', 'login'],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Content tree & navigation (spec 04 section 2.2)
+    |--------------------------------------------------------------------------
+    |
+    | max_depth caps the parent chain, recent_limit sizes the "recent" lists and
+    | nav_depth is the deepest menu level rendered. nav_cache_ttl is in seconds.
+    */
+    'content' => ['max_depth' => 8, 'recent_limit' => 5, 'nav_depth' => 2],
+    'nav_cache_ttl' => 3600,
 
     /*
     |--------------------------------------------------------------------------

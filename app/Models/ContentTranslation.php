@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Enums\PublicationState;
 use App\Enums\PublishStatus;
+use App\Services\NavTree;
+use App\Support\ContentUrl;
 use Carbon\CarbonInterface;
 use Database\Factories\ContentTranslationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +26,39 @@ class ContentTranslation extends Model
 {
     /** @use HasFactory<ContentTranslationFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        $flush = static fn () => app(NavTree::class)->flush();
+
+        static::saved($flush);
+        static::deleted($flush);
+    }
+
+    public function url(): string
+    {
+        return ContentUrl::forTranslation($this);
+    }
+
+    /**
+     * @param  Builder<ContentTranslation>  $query
+     * @return Builder<ContentTranslation>
+     */
+    public function scopeInLocale(Builder $query, string $locale): Builder
+    {
+        return $query->where($query->qualifyColumn('locale'), $locale);
+    }
+
+    /**
+     * Only translations whose content is not trashed. Public queries chain `published()->withLiveContent()`.
+     *
+     * @param  Builder<ContentTranslation>  $query
+     * @return Builder<ContentTranslation>
+     */
+    public function scopeWithLiveContent(Builder $query): Builder
+    {
+        return $query->whereHas('content');
+    }
 
     /**
      * @return array<string, string>

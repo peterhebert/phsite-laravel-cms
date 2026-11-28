@@ -9,6 +9,7 @@ use App\Models\Language;
 use App\Models\Media;
 use App\Models\Tag;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 beforeEach(function (): void {
@@ -171,10 +172,10 @@ it('issues one listing query per block', function (): void {
     }
     $translation = page([['type' => 'content_listing', 'data' => ['content_type_id' => $listType->id, 'limit' => 6, 'order' => 'newest']]]);
 
-    Illuminate\Support\Facades\DB::enableQueryLog();
+    DB::enableQueryLog();
     html($translation);
-    $count = collect(Illuminate\Support\Facades\DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'content_translations'))->count();
-    Illuminate\Support\Facades\DB::disableQueryLog();
+    $count = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'content_translations'))->count();
+    DB::disableQueryLog();
 
     expect($count)->toBeLessThanOrEqual(3);
 });

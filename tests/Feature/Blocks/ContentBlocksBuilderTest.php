@@ -11,6 +11,7 @@ use Filament\Forms\Components\Builder;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Validator;
 
 beforeEach(function (): void {
     Language::factory()->create(['code' => 'en', 'is_default' => true, 'position' => 1]);
@@ -98,7 +99,7 @@ it('derives rules for each data key from the block type', function (): void {
 
 it('allows the current presets and original as image sizes only', function (): void {
     $rules = BlockType::Hero->rules()['image_size'];
-    $validator = fn (string $size) => Illuminate\Support\Facades\Validator::make(['image_size' => $size], ['image_size' => $rules])->passes();
+    $validator = fn (string $size) => Validator::make(['image_size' => $size], ['image_size' => $rules])->passes();
 
     expect($validator('large'))->toBeTrue()
         ->and($validator('original'))->toBeTrue()
