@@ -19,9 +19,9 @@ class ImagePresetOptions
         $options = [];
 
         foreach (SiteSettings::get()->imagePresets() as $handle => $preset) {
-            $options[$handle] = $preset['mode'] === 'crop'
-                ? "{$handle} — crop {$preset['width']}×{$preset['height']}"
-                : "{$handle} — scale {$preset['width']}";
+            $options[$handle] = $preset->isCrop()
+                ? "{$handle} — crop {$preset->width}×{$preset->height}"
+                : "{$handle} — scale {$preset->width}";
         }
 
         return $options + ['original' => __('cms.blocks.original_size')];

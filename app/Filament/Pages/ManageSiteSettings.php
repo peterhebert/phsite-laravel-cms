@@ -142,7 +142,7 @@ class ManageSiteSettings extends Page implements HasForms
 
         $presets = [];
         foreach ($settings->imagePresets() as $handle => $preset) {
-            $presets[] = ['handle' => $handle, ...$preset];
+            $presets[] = ['handle' => $handle, 'mode' => $preset->mode->value, 'width' => $preset->width, 'height' => $preset->height];
         }
 
         $homeId = $settings->home_content_id;

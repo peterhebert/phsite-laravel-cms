@@ -11,10 +11,24 @@ use App\Models\FieldAssignment;
 use App\Models\Language;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
-pest()->extend(TestCase::class)->in('Unit');
+pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Unit');
+
+/**
+ * Fake the media disks and create the default `en` language so `SiteSettings::get()` can seed itself.
+ */
+function mediaFixtures(): void
+{
+    Storage::fake('media');
+    Storage::fake('media_cache');
+
+    if (! Language::query()->where('code', 'en')->exists()) {
+        Language::factory()->create(['code' => 'en', 'is_default' => true, 'position' => 1]);
+    }
+}
 
 /**
  * Create the default `en` and an active `fr` language plus the seeded-like content types.

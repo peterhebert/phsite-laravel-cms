@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Models\Concerns\HasCustomFields;
 use App\Models\Contracts\CustomFieldOwner;
+use App\Support\Media\ImagePreset;
+use InvalidArgumentException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -72,16 +74,28 @@ class SiteSettings extends Model implements CustomFieldOwner
     }
 
     /**
-     * @return array<string, array{mode: string, width: int, height: int|null}>
+     * Valid presets keyed by handle; malformed stored entries are skipped.
+     *
+     * @return array<string, ImagePreset>
      */
     public function imagePresets(): array
     {
-        return array_filter(
-            (array) $this->image_sizes,
-            fn (mixed $preset): bool => is_array($preset)
-                && in_array($preset['mode'] ?? null, ['scale', 'crop'], true)
-                && is_int($preset['width'] ?? null),
-        );
+        $presets = [];
+
+        foreach ((array) $this->image_sizes as $handle => $data) {
+            try {
+                $presets[(string) $handle] = ImagePreset::fromArray((string) $handle, (array) $data);
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        return $presets;
+    }
+
+    public function preset(string $handle): ?ImagePreset
+    {
+        return $this->imagePresets()[$handle] ?? null;
     }
 
     /**

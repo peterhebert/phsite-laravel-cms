@@ -164,6 +164,6 @@ it('reads imagePresets and fields with locale fallback', function (): void {
     $settings->fields = ['tagline' => ['en' => 'Hello']];
     $settings->save();
 
-    expect(SiteSettings::get()->imagePresets()['thumb'])->toBe(['mode' => 'crop', 'width' => 120, 'height' => 120])
+    expect(SiteSettings::get()->image_sizes['thumb'])->toBe(['mode' => 'crop', 'width' => 120, 'height' => 120])
         ->and(SiteSettings::get()->field('tagline', 'fr'))->toBe('Hello');
 });

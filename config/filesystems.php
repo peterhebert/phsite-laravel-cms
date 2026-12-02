@@ -56,6 +56,15 @@ return [
             'report' => false,
         ],
 
+        // Derivatives only: no `url`, streamed by MediaDerivativeController (spec 05 section 2.2).
+        'media_cache' => [
+            'driver' => 'local',
+            'root' => storage_path('app/media-cache'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

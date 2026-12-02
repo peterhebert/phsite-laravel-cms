@@ -56,6 +56,7 @@ return [
         'wrong_scope' => 'This field is not stored in this scope.',
     ],
     'exceptions' => [
+        'unprocessable_image' => 'This image cannot be processed.',
         'option_list_in_use' => 'This value list is used by a field and cannot be deleted.',
         'invalid_owner' => 'This field owner does not exist.',
         'field_in_use' => 'This field is assigned to an owner. Remove its assignments first.',

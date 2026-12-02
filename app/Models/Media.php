@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Actions\Media\ClearMediaCache;
 use App\Models\Concerns\HasCustomFields;
+use App\Services\Media\ImageDerivativeService;
 use App\Models\Contracts\CustomFieldOwner;
 use Database\Factories\MediaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['media_type_id', 'disk', 'path', 'directory', 'is_external', 'external_url', 'mime_type', 'size_bytes', 'width', 'height', 'focal_x', 'focal_y', 'metadata', 'fields', 'is_published', 'uploaded_by'])]
@@ -24,6 +28,9 @@ class Media extends Model implements CustomFieldOwner
     use HasCustomFields, HasFactory, SoftDeletes;
 
     protected $table = 'media';
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['focal_x' => 0.5, 'focal_y' => 0.5];
 
     /**
      * @return array<string, string>
@@ -130,12 +137,61 @@ class Media extends Model implements CustomFieldOwner
     }
 
     /**
-     * The only media accessor content uses (spec 03 section 4.5). Phase 3 ships the minimal version:
-     * every size resolves to the original URL until the media engine (Phase 5) adds derivatives.
+     * The only media accessor content uses (spec 05 section 3.4): the original for no/`original`/unknown
+     * sizes, external media and non-raster files; otherwise the versioned derivative route URL.
      */
     public function publicUrl(?string $size = null): ?string
     {
-        return $this->originalUrl();
+        if ($size === null || $size === 'original' || $this->is_external || ! $this->isImage()) {
+            return $this->originalUrl();
+        }
+
+        $preset = SiteSettings::get()->preset($size);
+
+        if ($preset === null) {
+            Log::notice('Unknown image size requested, serving the original.', ['media_id' => $this->id, 'size' => $size]);
+
+            return $this->originalUrl();
+        }
+
+        $signature = app(ImageDerivativeService::class)->signature($this, $preset);
+
+        return route('media.derivative', ['media' => $this->id, 'size' => $size, 'filename' => $this->filename()]).'?v='.$signature;
+    }
+
+    public function isImage(): bool
+    {
+        return in_array($this->mime_type, (array) config('media.raster_images'), true);
+    }
+
+    /**
+     * Cosmetic file name used in derivative URLs; never used for filesystem access.
+     */
+    public function filename(): string
+    {
+        $source = $this->is_external ? (string) parse_url((string) $this->external_url, PHP_URL_PATH) : (string) $this->path;
+
+        return basename($source) !== '' ? basename($source) : 'media';
+    }
+
+    /**
+     * @param  Builder<Media>  $query
+     * @return Builder<Media>
+     */
+    public function scopeImages(Builder $query): Builder
+    {
+        return $query->where('is_external', false)->whereIn('mime_type', (array) config('media.raster_images'));
+    }
+
+    protected static function booted(): void
+    {
+        static::deleted(fn (Media $media) => app(ClearMediaCache::class)->forMedia($media));
+
+        static::updated(function (Media $media): void {
+            if ($media->wasChanged(['focal_x', 'focal_y', 'path'])) {
+                app(ClearMediaCache::class)->forMedia($media);
+            }
+        });
     }
 
     /**
@@ -152,5 +208,21 @@ class Media extends Model implements CustomFieldOwner
         }
 
         return '';
+    }
+
+    /**
+     * Title in the requested locale, then the default locale; falls back to filename.
+     */
+    public function title(?string $locale = null): string
+    {
+        $rows = $this->translations->keyBy('locale');
+
+        foreach ([$locale ?? app()->getLocale(), Language::defaultCode()] as $code) {
+            if (filled($rows->get($code)?->title)) {
+                return (string) $rows->get($code)->title;
+            }
+        }
+
+        return $this->filename();
     }
 }

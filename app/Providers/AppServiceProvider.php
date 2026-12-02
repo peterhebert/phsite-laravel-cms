@@ -13,7 +13,10 @@ use App\Models\MediaType;
 use App\Models\SiteSettings;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -40,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
             'user' => User::class,
             'site' => SiteSettings::class,
         ]);
+
+        RateLimiter::for('media-derivatives', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
 
         foreach (['manage-users', 'manage-settings', 'manage-structure'] as $ability) {
             Gate::define($ability, fn (User $user): bool => $user->role === Role::Admin);
