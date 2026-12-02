@@ -9,6 +9,9 @@ services:
   appserver:
     config:
       php: .lando/php.ini
+    build_as_root:
+    - apt-get update -y
+    - apt-get install -y sqlite3
   node:
     type: node:26
     ports:
