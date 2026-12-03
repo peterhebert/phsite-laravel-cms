@@ -45,6 +45,12 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         RateLimiter::for('media-derivatives', fn (Request $request): Limit => Limit::perMinute(120)->by((string) $request->ip()));
+        RateLimiter::for('login', fn (Request $request): array => [
+            Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinute(20)->by((string) $request->ip()),
+        ]);
+        RateLimiter::for('search', fn (Request $request): Limit => Limit::perMinute(30)->by((string) $request->ip()));
+        RateLimiter::for('feeds', fn (Request $request): Limit => Limit::perMinute(60)->by((string) $request->ip()));
 
         foreach (['manage-users', 'manage-settings', 'manage-structure'] as $ability) {
             Gate::define($ability, fn (User $user): bool => $user->role === Role::Admin);
