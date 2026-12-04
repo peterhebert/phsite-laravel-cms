@@ -63,6 +63,53 @@ Implementation note: Filament classes follow the conventions of specs 03/04 (con
 - **Spec 02 §3.1 `Auth\Login`:** adds an IP-only limiter (§3.2.2). **Spec 02 §4.4 `AdminUserSeeder`:** reads `config('cms.admin')`.
 - **Spec 00 §4.3:** `DatabaseSeeder` order gains `OptionListSeeder` (already required by spec 03 §4.6).
 
+### 1.5 Security Hardening Checklist (Phase 9)
+
+| # | Item | Implementation | Status |
+|---|------|----------------|--------|
+| 1 | **CSRF on all state changes** | `@csrf` Blade directive on every form; Laravel's `VerifyCsrfToken` middleware; no state-changing GET endpoints | ✅ Required |
+| 2 | **Bound parameters only** | Never concatenate SQL; use Eloquent query builders (`where()`, `whereIn()`, etc.) with parameter binding | ✅ Required |
+| 3 | **Output escaping** | `{{ }}` in Blade always escapes; `{{-- --}}` for raw output only from sanitised fields; `e()` helper where needed | ✅ Required |
+| 4 | **Authorisation on every admin endpoint** | Filament resources delegate `canViewAny()`/`canCreate()`/`canEdit()` to `ContentPolicy`/`MediaPolicy`/`TagPolicy`; Gates: `manage-users`, `manage-settings`, `manage-structure` = admin only | ✅ Required |
+| 5 | **Authorisation on every media endpoint** | `MediaPolicy` checks for `view`, `create`, `update`, `delete` based on role and ownership | ✅ Required |
+| 6 | **Upload hardening** | MIME type + extension + size validation; `stevebauman/purify` on save; max 2 files per upload; rate limiting (60/min by IP) | ✅ Required |
+| 7 | **Rate limiting** | Named limiters in `AppServiceProvider::boot()`: `login` (10/min), `search` (30/min), `upload` (60/min); `trustProxies` config when behind proxy | ✅ Required |
+| 8 | **Secure cookies** | `same_site: 'lax'`, `secure: true` in production (`.env` `SESSION_SECURE_COOKIE=true`, `SESSION_COOKIE_SAME_SITE=lax`) | ✅ Required |
+| 9 | **HTTPS enforcement** | `.env` `APP_URL=https://...`; middleware redirects HTTP → HTTPS; HSTS header (`max-age=31536000; includeSubDomains`) | ✅ Required |
+| 10 | **Security headers** | `SecurityHeaders` middleware in `web` group with: <br>• **Public CSP**: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:` <br>• **Panel CSP**: stricter, `unsafe-eval` disabled | ✅ Required |
+| 11 | **HSTS header** | `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` | ✅ Required |
+| 12 | **No unauthenticated admin surface** | Audit test: every admin route returns 302 (unauthenticated) or 200 (authenticated); no route accessible without session | ✅ Required |
+| 13 | **Input validation** | Form Requests for all admin actions; Filament form validation from `fields.rules`; never trust request-supplied rules | ✅ Required |
+| 14 | **SQL injection prevention** | Eloquent only; no raw `DB::select(DB::raw(...))` in public-facing code; FULLTEXT with bound parameters only | ✅ Required |
+| 15 | **XSS prevention** | `stevebauman/purify` on rich text save; Blade `{{ }}` escaping; no `htmlentities` needed when using Purify | ✅ Required |
+| 16 | **File path traversal blocking** | All media paths resolved through `Storage::path()` with whitelisted directory; no client-supplied paths in URLs | ✅ Required |
+| 17 | **Rate limiting on search** | Prevents abuse; `throttle:search` limiter; 10 requests/min per IP for unauthenticated, 60 for authenticated | ✅ Required |
+| 18 | **CSRF exemption policy** | Exempt only: GET routes that return data (never state-changing); all POST/PUT/PATCH/DELETE must have CSRF | ✅ Required |
+| 19 | **Password policy** | `Password::min(12)`; no legacy `alpha_dash`/8-char rules; password confirmation required on change | ✅ Required |
+| 20 | **Session fixation protection** | `SessionRegenerateMiddleware` with `rotate`; session regenerated on login | ✅ Required |
+
+### 1.6 Feeds Specification Summary (Phase 7)
+
+| # | Item | Implementation |
+|---|------|----------------|
+| 1 | **Feed formats** | RSS 2.0 and Atom 1.0, per locale |
+| 2 | **Feed URLs** | `/feed/{format}/{locale?}/{content?}` <br>• `{locale}` omitted = default locale <br>• Must be active language, else 404 <br>• `{content}` = numeric content ID |
+| 3 | **Feed size** | `cms.feed.limit` (20), newest first, `published_at desc` |
+| 4 | **Per-index feed** | `{content}` must be non-trashed, type has `is_index = true`, passes `published()` in `{locale}`, else 404 |
+| 5 | **Site-wide feed** | Published translations in locale where type has `in_feed = true`; empty locale = valid 200 empty feed |
+| 6 | **Enclosures** <br>• RSS: first published local attachment only <br>• Atom: every attachment as `<link rel="enclosure">` <br>• External media: skipped in RSS, included in Atom if `https` |
+| 7 | **Bodies** | `RichtextMediaResolver::resolve()` → absolute URLs → `Purify::config('cms_richtext')` <br>→ `<content:encoded>` (RSS) / `<content type="html">` (Atom) |
+| 8 | **HTTP caching** | `ETag` + `Last-Modified`; `Cache-Control: public, max-age=300`; `If-None-Match` → 304 |
+| 9 | **Feed auto-discovery** | `<link rel="alternate" type="application/rss+xml" title="…" href="/feed/rss">` <br>and `<link rel="alternate" type="application/atom+xml" …>` in head of HTML |
+| 10 | **Per-translation filtering** | Feeds use `ContentTranslation::published()->withLiveContent()` like every public surface |
+| 11 | **Author emails** | Never published in feeds; names in `<dc:creator>` (RSS) / `<author><name>` (Atom) |
+| 12 | **Feed generation** | `DOMDocument`, never string concatenation or Blade; characters illegal in XML 1.0 stripped first |
+| 13 | **Search terms** | Whitespace-split (max 5); all terms must match (AND); one term matches any searched column or tag (OR) |
+| 14 | **Tag archive** | `/tag/{tag:slug}`; tag must exist and have ≥ 1 published item in locale, else 404 |
+| 15 | **Search pagination** | `?q=…&page=n` only (`withQueryString()`); `/p{n}` not valid on `/search` |
+| 16 | **Search semantics** | Whitespace-split terms, max `cms.search.max_terms` = 5; all terms match (AND); one term matches any column (OR) |
+| 17 | **Search driver** | `cms.search.driver` = `like` (default) or `fulltext` (MySQL/MariaDB only) |
+
 ---
 
 ## 2. Database Schema & Eloquent Models

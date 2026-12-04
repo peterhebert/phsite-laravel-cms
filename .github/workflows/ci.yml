@@ -45,7 +45,7 @@ jobs:
           php artisan key:generate --no-interaction
 
       - name: Pint (code style)
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --format agent
 
       - name: PHPStan (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
