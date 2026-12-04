@@ -14,15 +14,21 @@ services:
     - apt-get install -y sqlite3
   node:
     type: node:26
+    scanner: false
     ports:
-    - "5173:5173"
+    - 3009:3009
+    build:
+      - npm install
 
-proxy:
-  node:
-  - vite.phsite-laravel-cms.lndo.site:5173
 
 tooling:
   npm:
     service: node
   npx:
     service: node
+  dev:
+    service: node
+    cmd: npm run dev
+  build:
+    service: node
+    cmd: npm run build
